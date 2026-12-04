@@ -1373,7 +1373,7 @@ body.on-player #toast { bottom: calc(12px + env(safe-area-inset-bottom)); }   /*
   const FS = window.FS;
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const VERSION = '1.0.8';
+  const VERSION = '1.1.0';
   const TPL_KEY = 'fireside.recapTemplate';
   const tplKey = (k) => k === 'chapter' ? TPL_KEY : TPL_KEY + '.' + k;
   const tplFor = (k) => localStorage.getItem(tplKey(k)) || FS.TEMPLATES[k];
@@ -1406,12 +1406,21 @@ body.on-player #toast { bottom: calc(12px + env(safe-area-inset-bottom)); }   /*
     folder: sv('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>'),
   };
 
+  // 1.1.0: hand the book labels (title / series / number) to the app so Android Auto's "Up next" matches this screen.
+  function sendLabels() {
+    const N = window.FiresideNative; if (!N || typeof N.setLabels !== 'function') return;
+    const L = {}; for (const b of ui.lib.books || []) { const x = ui.meta[b.id] || {}; L[b.id] = { t: x.title || b.title || '', s: x.series || '', n: x.number ? String(x.number) : '' }; }
+    const j = JSON.stringify(L); if (j === ui.labelsSent) return; ui.labelsSent = j;
+    try { N.setLabels(j); } catch (e) { /* older app */ }
+  }
+
   // ---------- engine ----------
   const ui = { lib: { books: [] }, meta: {}, search: {}, state: {}, tab: 'home', prevTab: 'home', filter: 'all', query: '', seeking: null, heroId: null };
   const emit = (type, m) => {
     if (type === 'library') {
       const rootsChanged = JSON.stringify((ui.lib || {}).roots || []) !== JSON.stringify(m.roots || []);
       ui.lib = m; ui.meta = FS.libraryMeta(m.books || []); indexSearch(); applySkips(); renderLists(); renderPlayer();
+      sendLabels();
       if (rootsChanged && ui.sheet === 'settings') openSettings();
       if (ui.sheet === 'report' && (engine.scanReport() || '') !== ui.report) openReport();
     }
